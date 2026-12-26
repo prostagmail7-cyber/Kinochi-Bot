@@ -1,0 +1,41 @@
+# Local production-like environment: bot + PostgreSQL.
+#
+#   copy .env.example .env   (fill BOT_TOKEN and OWNER_ID)
+#   docker compose up -d --build
+#   docker compose logs -f bot
+#
+# The bot also starts an HTTP server on PORT (default 8080):
+#   http://localhost:8080/health
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: moviebot
+      POSTGRES_USER: moviebot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-moviebot_secret}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moviebot -d moviebot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://moviebot:${POSTGRES_PASSWORD:-moviebot_secret}@db:5432/moviebot
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

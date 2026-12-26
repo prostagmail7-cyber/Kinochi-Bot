@@ -1,0 +1,2 @@
+# PostgreSQL production installation (same as requirements.txt).
+-r requirements.txt
